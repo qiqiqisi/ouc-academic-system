@@ -1,0 +1,87 @@
+erDiagram
+    academic_class ||--o{ student : contains
+    teacher ||--o{ teacher_class : assigned
+    academic_class ||--o{ teacher_class : managed_by
+    student ||--o{ sc : enrolls
+    course ||--o{ sc : selected
+    course o|--o{ course : prerequisite
+    sys_account ||--o| student : binds_exclusively
+    sys_account ||--o| teacher : binds_exclusively
+    sys_account ||--o{ sys_account_role : owns
+    sys_role ||--o{ sys_account_role : grants
+    sys_account o|--o{ sys_audit_log : acts
+    sys_account {
+        BIGINT account_id PK,UK "required"
+        VARCHAR username UK "required"
+        VARCHAR password_hash  "required"
+        VARCHAR status  "required"
+        VARCHAR profile_kind UK "required"
+        BOOLEAN must_change_password  "required"
+        VARBINARY totp_secret_encrypted  "nullable"
+        BOOLEAN totp_enabled  "required"
+        BIGINT totp_last_used_step  "nullable"
+        BIGINT auth_version  "required"
+        SMALLINT failed_login_count  "required"
+        DATETIME locked_until  "nullable"
+        DATETIME last_login_at  "nullable"
+        DATETIME created_at  "required"
+        DATETIME updated_at  "required"
+    }
+    sys_role {
+        SMALLINT role_id PK "required"
+        VARCHAR role_code UK "required"
+        VARCHAR role_name  "required"
+        VARCHAR description  "nullable"
+    }
+    academic_class {
+        BIGINT class_id PK "required"
+        VARCHAR class_name UK "required"
+        SMALLINT enrollment_year UK "required"
+    }
+    student {
+        BIGINT sno PK "required"
+        VARCHAR sname  "required"
+        TINYINT ssex  "required"
+        TINYINT sage  "required"
+        VARCHAR sdept  "required"
+        BIGINT class_id FK "required"
+        BIGINT account_id FK,UK "required"
+        VARCHAR profile_kind FK "required"
+    }
+    teacher {
+        BIGINT teacher_id PK "required"
+        VARCHAR tname  "required"
+        VARCHAR tdept  "required"
+        BIGINT account_id FK,UK "required"
+        VARCHAR profile_kind FK "required"
+    }
+    course {
+        BIGINT cno PK "required"
+        VARCHAR cname  "required"
+        BIGINT cpno FK "nullable"
+        DECIMAL ccredit  "required"
+    }
+    sc {
+        BIGINT sno PK,FK "required"
+        BIGINT cno PK,FK "required"
+        DECIMAL grade  "nullable"
+    }
+    teacher_class {
+        BIGINT teacher_id PK,FK "required"
+        BIGINT class_id PK,FK "required"
+    }
+    sys_account_role {
+        BIGINT account_id PK,FK "required"
+        SMALLINT role_id PK,FK "required"
+    }
+    sys_audit_log {
+        BIGINT audit_id PK "required"
+        BIGINT actor_account_id FK "nullable"
+        VARCHAR action  "required"
+        VARCHAR target_type  "nullable"
+        VARCHAR target_id  "nullable"
+        VARCHAR outcome  "required"
+        JSON detail_json  "nullable"
+        VARCHAR client_ip  "nullable"
+        DATETIME created_at  "required"
+    }

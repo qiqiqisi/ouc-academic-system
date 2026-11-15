@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F3F7FA">
+  <title>OUC 教务管理系统 · 阶段一设计预览</title>
+  <style>
+    :root{--blue:#005a8d;--ink:#183449;--mist:#f3f7fa;--paper:#fff;--tide:#e6f2f8;--red:#b42318;--muted:#496477;--line:#bccdd8;color-scheme:light;font-family:"Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;color:var(--ink);background:var(--mist);font-size:16px}
+    *{box-sizing:border-box}body{margin:0}button,input{font:inherit}button,a,input{touch-action:manipulation}a{color:var(--blue)}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:4px}button{border:1px solid var(--blue);border-radius:5px;background:var(--paper);color:var(--blue);padding:10px 18px;min-height:44px}button[aria-pressed=true],.primary{background:var(--blue);color:var(--paper)}h1,h2,h3{line-height:1.25;text-wrap:balance}h1{font-size:36px;font-weight:600}h2{font-size:28px}h3{font-size:20px}p{line-height:1.7;max-width:38em}small,.muted{color:var(--muted)}.skip{position:absolute;left:16px;top:-100px;background:white;padding:12px;z-index:10}.skip:focus{top:8px}.preview-bar{padding:18px 32px;border-bottom:1px solid var(--line);background:var(--paper)}.preview-bar strong{display:block;margin-bottom:8px}.preview-bar nav{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.preview-bar p{margin:0;font-size:14px}.page{max-width:1440px;margin:32px auto;padding:0 32px}.login{display:grid;grid-template-columns:1.15fr 1fr;min-height:560px;background:var(--paper);border:1px solid var(--line);border-radius:8px;overflow:hidden}.intro{padding:56px 44px;background:var(--blue);color:white;display:flex;flex-direction:column;justify-content:space-between}.wordmark{font-size:24px;font-weight:600}.intro h2{font-size:38px;line-height:1.45;max-width:12em}.intro p{color:white}.form-area{padding:48px;align-self:center}.form-area label{display:block;margin:22px 0 8px}.form-area input,.search input{border:1px solid var(--muted);border-radius:5px;padding:11px 12px;width:100%;min-height:44px;background:white;color:var(--ink)}.form-area button{margin-top:24px;width:100%}.error{color:var(--red);min-height:1.6em;margin-bottom:0}.shell{display:grid;grid-template-columns:232px minmax(0,1fr);border:1px solid var(--line);background:var(--paper);border-radius:8px;min-height:620px;overflow:hidden}.sidebar{background:var(--blue);color:white;padding:28px 20px}.sidebar ul{list-style:none;padding:0;margin-top:32px}.sidebar li{padding:13px 12px;border-radius:4px;margin:3px 0}.sidebar .selected{background:white;color:var(--blue);font-weight:600}.sidebar small{color:white}.work{min-width:0}.account-bar{padding:18px 28px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:14px}.content{padding:28px}.content h2{margin-top:0}.notice{padding:12px 16px;background:var(--tide);border-left:3px solid var(--blue);line-height:1.7;margin:16px 0}.search{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:24px 0}.search label{display:block;font-size:14px;margin-bottom:8px}.search .field{flex:1;min-width:180px}.table-wrap{overflow:auto;max-width:100%;border:1px solid var(--line);border-radius:5px}table{border-collapse:collapse;width:100%;min-width:550px;text-align:left;font-size:14px}caption{padding:14px;text-align:left;background:var(--paper);font-weight:600}th,td{padding:16px 18px;border-top:1px solid var(--line);white-space:nowrap}th{background:var(--mist);font-weight:600}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}tbody tr:hover{background:var(--tide)}.summary{display:flex;gap:32px;flex-wrap:wrap;padding:18px 0;border-bottom:1px solid var(--line);margin-bottom:24px}.summary p{margin:0}.summary strong{display:block;font-size:24px;margin-top:8px}.empty{padding:24px;background:var(--mist);line-height:1.7}.status{font-size:14px;color:var(--muted);min-height:1.6em}.profile{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:20px 0}.profile dt{font-size:14px;color:var(--muted)}.profile dd{margin:8px 0 0;font-weight:600}.tag{background:var(--tide);padding:4px 8px;border-radius:4px;color:var(--blue)}[hidden]{display:none!important}footer{max-width:1440px;margin:24px auto;padding:0 32px 24px;font-size:14px;color:var(--muted)}
+    button:hover{background:var(--tide)}button[aria-pressed=true]:hover,.primary:hover{background:#004671;color:white}h1,h2,h3{scroll-margin-top:16px;overflow-wrap:anywhere}.account-bar,p{overflow-wrap:anywhere}
+    @media(max-width:760px){.preview-bar{padding:16px}.page{margin:16px auto;padding:0 16px}.login,.shell{grid-template-columns:1fr}.intro{padding:28px}.intro h2{font-size:28px}.form-area{padding:28px}.sidebar{padding:20px}.sidebar ul{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0 0}.sidebar li{padding:8px}.account-bar,.content{padding:20px}.profile{grid-template-columns:1fr}.summary{gap:20px}footer{padding:0 16px 24px}h1{font-size:28px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">跳转到正文</a>
+<header class="preview-bar">
+  <h1 style="font-size:20px;margin:0 0 8px">阶段一设计预览</h1>
+  <p>课程演示项目，非学校官方服务。未连接业务后端；页面中的人物、班级、记录均为虚构。</p>
+  <nav aria-label="选择预览页面">
+    <button type="button" data-panel="login" aria-pressed="true" aria-controls="login">登录页</button>
+    <button type="button" data-panel="admin" aria-pressed="false" aria-controls="admin">管理者工作台</button>
+    <button type="button" data-panel="teacher" aria-pressed="false" aria-controls="teacher">教师页面</button>
+    <button type="button" data-panel="student" aria-pressed="false" aria-controls="student">学生页面</button>
+  </nav>
+</header>
+<main id="main" class="page" tabindex="-1">
+  <section id="login" class="login" aria-labelledby="login-title">
+    <div class="intro"><div class="wordmark"><span translate="no">OUC</span> 教务管理系统</div><div><h2>班级、课程与学习记录<br>清晰地连接在一起</h2><p>统一的查询入口，明确的数据权限。</p></div><p>数据库系统课程演示<br>非中国海洋大学官方教务系统</p></div>
+    <div class="form-area"><h2 id="login-title">登录</h2><p class="muted">使用管理者分配的账号。此处只演示表单校验，请勿输入真实密码。</p>
+      <form id="preview-login" novalidate>
+        <label for="username">账号（必填）</label><input id="username" name="username" autocomplete="username" spellcheck="false" required aria-describedby="login-feedback">
+        <label for="password">密码（必填）</label><input id="password" name="password" type="password" autocomplete="current-password" required aria-describedby="login-feedback">
+        <button class="primary" type="submit">演示填写校验</button><p id="login-feedback" class="error" role="status" aria-live="polite"></p>
+      </form><p><small>真实登录、首次改密与管理者双因素认证将在后续阶段实现。</small></p>
+    </div>
+  </section>
+  <section id="admin" class="shell" hidden aria-labelledby="admin-title">
+    <aside class="sidebar" aria-label="管理者页面结构示意"><div class="wordmark">OUC 教务</div><p>管理者模式</p><small>以下为菜单位置示意</small><ul><li>数据总览</li><li class="selected">学生管理</li><li>教师管理</li><li>班级管理</li><li>课程管理</li><li>选课与成绩</li><li>账号管理</li><li>安全审计</li></ul></aside>
+    <div class="work"><div class="account-bar"><span>教务管理 / 学生管理</span><span>当前角色：管理者　<span class="tag">虚构账号</span></span></div><div class="content"><h2 id="admin-title">学生管理</h2><p class="muted">先按班级或院系定位，再查看学生记录。</p><div class="summary"><p>演示学生<strong>2 人</strong></p><p>演示班级<strong>2 个</strong></p></div>
+      <form class="search" id="search-form"><div class="field"><label for="student-search">学生姓名</label><input id="student-search" name="search" type="search" autocomplete="off" placeholder="例如：虚构学生甲…"></div><button type="submit">查询示例</button><button type="reset">重置</button></form>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="学生列表，可横向滚动"><table><caption>虚构学生列表</caption><thead><tr><th scope="col">学号</th><th scope="col">姓名</th><th scope="col">院系</th><th scope="col">班级</th></tr></thead><tbody id="student-rows"><tr><td>100000001</td><td>虚构学生甲</td><td>演示院系</td><td>虚构班级甲</td></tr><tr><td>100000002</td><td>虚构学生乙</td><td>演示院系</td><td>虚构班级乙</td></tr></tbody></table></div><p id="empty" class="empty" hidden>没有匹配的学生。请更换姓名条件或重置查询。</p><p id="search-status" class="status" aria-live="polite">共 2 条示例记录；业务分页尚未实现。</p><div class="notice">此处不提供新增、删除或改分按钮，真实操作需要后端权限与事务支持。</div>
+    </div></div>
+  </section>
+  <section id="teacher" class="shell" hidden aria-labelledby="teacher-title">
+    <aside class="sidebar" aria-label="教师页面结构示意"><div class="wordmark">OUC 教务</div><p>教师模式</p><small>菜单位置示意</small><ul><li>我的资料</li><li class="selected">我的班级</li><li>学生课程与成绩</li></ul></aside><div class="work"><div class="account-bar"><span>我的班级</span><span>虚构教师甲 / 教师</span></div><div class="content"><h2 id="teacher-title">我的班级</h2><div class="notice">教师模式只读。正式系统只展示分配给本人的班级。</div><div class="table-wrap" tabindex="0" role="region" aria-label="教师班级示例，可横向滚动"><table><caption>负责班级示例</caption><thead><tr><th scope="col">班级</th><th scope="col">入学年份</th><th scope="col" class="num">示例学生数</th></tr></thead><tbody><tr><td>虚构班级甲</td><td>2026</td><td class="num">1</td></tr></tbody></table></div><p class="muted">未分配班级时显示：尚未分配班级，请联系管理者。</p></div></div>
+  </section>
+  <section id="student" class="shell" hidden aria-labelledby="student-title">
+    <aside class="sidebar" aria-label="学生页面结构示意"><div class="wordmark">OUC 教务</div><p>学生模式</p><small>菜单位置示意</small><ul><li>我的资料</li><li>我的班级</li><li>班级教师</li><li class="selected">我的课程与成绩</li></ul></aside><div class="work"><div class="account-bar"><span>我的学习记录</span><span>虚构学生甲 / 学生</span></div><div class="content"><h2 id="student-title">我的课程与成绩</h2><dl class="profile"><div><dt>姓名</dt><dd>虚构学生甲</dd></div><div><dt>班级</dt><dd>虚构班级甲</dd></div><div><dt>学号</dt><dd>100000001</dd></div></dl><div class="notice">学生模式只读。未录入的成绩留空，不计为零分。</div><div class="table-wrap" tabindex="0" role="region" aria-label="课程成绩示例，可横向滚动"><table><caption>本人课程与成绩示例</caption><thead><tr><th scope="col">课程号</th><th scope="col">课程</th><th scope="col" class="num">学分</th><th scope="col" class="num">成绩</th></tr></thead><tbody><tr><td>200000001</td><td>演示课程甲</td><td class="num">3.0</td><td class="num">未录入</td></tr><tr><td>200000002</td><td>演示课程乙</td><td class="num">2.0</td><td class="num">86.00</td></tr></tbody></table></div></div></div>
+  </section>
+</main>
+<footer>预览仅验证布局与交互方向。真实认证、授权、数据查询与成绩管理尚未实现。</footer>
+<script>
+  const panels=['login','admin','teacher','student'];
+  function showPanel(selected){
+    panels.forEach(id=>document.getElementById(id).hidden=id!==selected);
+    document.querySelectorAll('[data-panel]').forEach(item=>item.setAttribute('aria-pressed',String(item.dataset.panel===selected)));
+    document.getElementById('password').value='';
+  }
+  document.querySelectorAll('[data-panel]').forEach(button=>button.addEventListener('click',()=>{
+    const url=new URL(location.href);url.searchParams.set('mode',button.dataset.panel);history.pushState(null,'',url);showPanel(button.dataset.panel);
+  }));
+  document.getElementById('preview-login').addEventListener('submit',event=>{
+    event.preventDefault();const username=document.getElementById('username'),password=document.getElementById('password'),feedback=document.getElementById('login-feedback');
+    const invalid=!username.value.trim()?username:!password.value?password:null;
+    [username,password].forEach(field=>field.removeAttribute('aria-invalid'));
+    feedback.textContent=invalid?(invalid===username?'请填写账号。':'请填写密码。'):'设计预览未连接认证服务，无法登录。';
+    if(invalid){invalid.setAttribute('aria-invalid','true');invalid.focus();}password.value='';
+  });
+  const searchForm=document.getElementById('search-form');
+  function filterStudents(value){let count=0;document.querySelectorAll('#student-rows tr').forEach(row=>{row.hidden=!row.cells[1].textContent.includes(value);if(!row.hidden)count++;});document.getElementById('empty').hidden=count!==0;document.getElementById('search-status').textContent=`共 ${count} 条示例记录；业务分页尚未实现。`;}
+  function updateSearch(value){filterStudents(value);const url=new URL(location.href);if(value)url.searchParams.set('search',value);else url.searchParams.delete('search');history.replaceState(null,'',url);}
+  searchForm.addEventListener('submit',event=>{event.preventDefault();updateSearch(document.getElementById('student-search').value.trim());});
+  searchForm.addEventListener('reset',()=>updateSearch(''));
+  function restoreLocation(){const params=new URL(location.href).searchParams;const mode=params.get('mode');showPanel(panels.includes(mode)?mode:'login');const search=params.get('search')||'';document.getElementById('student-search').value=search;filterStudents(search);}
+  window.addEventListener('popstate',restoreLocation);restoreLocation();
+</script>
+</body>
+</html>

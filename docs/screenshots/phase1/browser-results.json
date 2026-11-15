@@ -1,0 +1,24 @@
+{
+  "scope": "phase1 design preview only",
+  "status": "PASS",
+  "count": 16,
+  "checks": [
+    "login DOM and Chinese language",
+    "keyboard skip link and focus",
+    "empty form error and first field focus",
+    "admin preview switch and screenshot",
+    "teacher preview switch and screenshot",
+    "student preview switch and screenshot",
+    "search empty state",
+    "search reset",
+    "URL preserves mode on reload",
+    "browser history restores preview mode",
+    "reduced motion preference",
+    "login mobile viewport without page overflow",
+    "admin mobile viewport without page overflow",
+    "teacher mobile viewport without page overflow",
+    "student mobile viewport without page overflow",
+    "no JavaScript page errors"
+  ],
+  "browser": "145.0.7632.6"
+}

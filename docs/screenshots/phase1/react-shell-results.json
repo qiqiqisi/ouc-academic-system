@@ -1,0 +1,15 @@
+{
+  "scope": "existing React engineering shell only",
+  "status": "PASS",
+  "count": 7,
+  "checks": [
+    "real built React app renders",
+    "Chinese document language",
+    "non official and incomplete status visible",
+    "undisclosed single key shortcut disabled",
+    "mobile shell has no page overflow",
+    "React remains usable when storage is blocked",
+    "no JavaScript page errors"
+  ],
+  "browser": "145.0.7632.6"
+}
