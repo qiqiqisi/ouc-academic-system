@@ -1,33 +1,30 @@
 # 项目规格与阶段边界
 
-日期：2026-11-15。本文所有产品、架构、API 与视觉安排均为项目设计决策。课程知识依据以根 AGENTS.md 第 2 节为准，未读取的教材题目不补写。
+更新日期：2026-11-24。本文所有产品、架构、API 与视觉安排均为项目设计决策。课程知识依据以根 AGENTS.md 第 2 节为准，未读取的教材题目不补写。
 
-## 定位、范围与当前实现
+## 定位与权限
 
-OUC 教务管理系统是数据库系统课程的非官方合成数据演示项目。目标是展示十表关系、显式 SQL、事务和服务端数据隔离。当前只有规范、设计、Flyway 迁移与验证工具；无可用登录、管理员初始化、CRUD 或角色切换后端。已有 `ouc-academic-system/` 为用户未提交模板，不能视为业务前端。
+OUC 教务管理系统是数据库系统课程的非官方合成数据演示项目。关系模式、显式 SQL、事务和服务端数据隔离是课程展示重点。公开注册、自动排课、逐教学周日历、缴费、考勤、毕业审核和真实学校系统接入不在当前范围。
 
-管理者负责档案、班级、课程、先修、教师班级分配、账号角色、选课成绩与审计。教师只能阅读自己负责班级；学生只能阅读自己。无公开注册，无教师改分、学生选退课、排课、学期/重修、论坛、OAuth、移动端、微服务、Redis、消息队列。成绩可为空；删除被引用数据失败并说明关联原因，绝不自动清空选课。课程最多一个直接先修；不表达多个先修的 AND/OR，若将来需要需另立迁移。
+| 当前角色 | 读取与写入范围 |
+|---|---|
+| 管理者 | 维护学院、班级、师生档案、课程目录、学期、教学班、上课地点及任课教师。设置选课与评奖窗口，审核选课、个人资料和评奖申请，管理成绩、账号、通告与审计。 |
+| 教师 | 查看本人资料、授课列表、可视化课表和通告。只能查询、审核本人教学班的申请及录入该班成绩。可申请修改本人资料、籍贯、奖项和照片。 |
+| 学生 | 查看本人资料、所属班级、通告、每学期选课、课表、成绩、班级排名及评奖记录。提交或撤回本人待审选课申请，发起资料变更或评奖申请。 |
+| 未完成认证 | 仅登录、首次改密、TOTP 绑定/验证及退出。 |
 
-## 权限与页面
-
-| 当前角色 | 页面 | 查询范围 | 写入 |
-|---|---|---|---|
-| ADMIN | 总览、学生、教师、班级、课程、选课与成绩、账号、安全审计 | 全局 | 除审计改删/账号物理删除外的既定管理功能 |
-| TEACHER | 我的资料、我的班级、班级学生、学生课程成绩 | `account→teacher→teacher_class→student→sc` | 无 |
-| STUDENT | 我的资料、我的班级、班级教师、我的课程成绩 | `account→student`，从该班级查询必要教师字段 | 无 |
-| 公共受限状态 | 登录、改密、TOTP 绑定/验证、退出、无权限/错误 | 仅本人认证流程 | 无业务写入 |
-
-教师未分配班级时显示“尚未分配班级，请联系管理者”。学生无档案或账号角色不匹配时拒绝并联系管理者，不返回空对象冒充正常身份。教师班级 API 越界返回 403；学生只提供 `/me` 路径，不允许传任意学号。角色切换仅后端已有角色，当前角色权限与全部角色分开。
+课程目录到学院为多对多，教师到学院为多对一，学生学院由班级推导。课程学院用于展示与管理，学生可按所选学期的开课范围申请，审核权限取决于教学班的任课关系。
 
 ## 关键流程与一致性
 
-1. 创建学生/教师：管理员提交档案及新账号或既有账号 ID；锁账号（新账号直接插入）、校验唯一和另一类型、设置 profile_kind、插入档案、分配相应角色、审计，同一事务提交。用户名冲突返回 409，无残留账号。已有档案账号只能附加 ADMIN，不能再附加另一业务角色。
-2. 分配角色/绑定：先系统锚、再按账号升序锁；STUDENT/TEACHER角色必须有同类真实档案，未绑定账号可无角色；不可同时拥有两业务角色。档案account_id始终NOT NULL，因此“解绑”不能留下无账号档案：已有档案须通过replacementAccountId原子转绑另一空闲账号，或先按领域删除接口明确处理关联并删除档案；NONE对本来无档案账号可幂等。转绑同步两账号的类型/业务角色/auth_version与审计，保留学号/教师ID及其关系，不能静默删SC或teacher_class。所有角色/启停变更先锁固定ADMIN角色行，当前读核对最后一个ACTIVE管理员，防并发各自通过计数后同时撤销。
-3. 课程：先锁固定 ADMIN 元数据行，再查当前先修链和更新；缺失课程、自环、多步环拒绝。变更失败全回滚。该锁协议必须迁入 Service，不是 FK 自动完成多步防环。
-4. 选课/成绩：学生与课程存在；复合主键防重复。grade=null 是“未录入”，0 是实得零分，平均分 AVG 自然排除 NULL，展示同时给出已录入数量。成绩 0–100，至多两位小数；学分 0.1–99.9，至多一位小数，Service 禁止静默舍入。
-5. 审计：成功与业务同事务；失败在回滚后独立事务。多标签页角色切换会影响共享 Session，收到 403/角色版本变化时清空数据并刷新身份；禁止继续显示旧角色缓存。
+1. 档案创建、账户绑定/转绑、角色维护、账号状态与审计共用原子事务。账号是否具有学生或教师角色取决于实际业务档案，互斥同时由角色检查与复合外键保证。转绑保留档案主键、既有成绩和开课关系。
+2. 学期日期区间不能重叠。目录课程的直接先修关系防环。每个教学班持有学期、课程、班号和学分快照，至少一个教师及一个每周上课时段。教师、教室撞期时拒绝保存。教学班收到申请后，授课安排进入历史保留状态。
+3. 学生提交需要窗口开放并通过重复选课、先修和冲突检查。待审申请可撤回，撤回保留历史并释放时段。通过审批后转为正式选课，审批与写 SC 后继表在同一事务。已同意记录的移除由管理者操作。
+4. 同一教学班的任课教师或管理者可以在 0–100 范围录入分数或清空成绩。比较旧值可防止无提示覆盖。学生可按学期看成绩及加权平均分，排名使用当前班级内已经录分的学生，按两位小数后的平均分同分同名。本人查询仅返回本人排名、平均分和参评人数。
+5. 资料审批前保留原档案，审批通过才更新。学生可申请变更姓名、性别、年龄、籍贯、获奖经历及照片，教师可申请姓名、籍贯、获奖经历和照片。学号、所属班级与学院由管理者维护。奖助学金须有已审核的籍贯和获奖经历。
+6. 通告可发布或隐藏。评奖开放区间内学生独立申请，每轮每人一份。管理者可提前关闭和审核，学生可查看本人反馈。成功审计与业务同事务，失败审计独立落库。
 
-## API 契约（计划，尚未开放）
+## API 契约
 
 成功返回 DTO 或分页 `{items,page,size,total}`；错误 `{code,message,fieldErrors?,requestId}`，不包含堆栈、SQL、秘密或他人字段。列表 page 从 0 开始，size 默认20、范围1–100，search 最长100字符；sort 为每个领域明确白名单，方向仅 asc/desc；不存在排序键返回400，不能透传列名。ID 用十进制字符串传 JSON（包括 BIGINT，避免 JavaScript 精度丢失），数据库学号/课程号九位。Java 内部 ID 使用 long 并限制 <=Long.MAX_VALUE，不使用负数哨兵。时间输出 ISO8601 UTC，中文界面转换上海时区。
 
@@ -43,18 +40,21 @@ OUC 教务管理系统是数据库系统课程的非官方合成数据演示项�
 | POST /api/auth/role | `{role}` → 身份摘要 | 已完整认证，角色已授予且绑定一致 |
 | POST /api/auth/logout | →204 | CSRF，Session失效，重复退出可204 |
 | GET /api/admin/dashboard | 学生/教师/班级/课程/选课数量、已评分数量 | 当前ADMIN且完成MFA |
-| GET/POST /api/admin/students | 分页 / `{sno,sname,ssex,sage,sdept,classId,account}` →201 | account为`{existingAccountId}`或`{username,temporaryPassword}`二选一 |
+| GET/POST /api/admin/students | 分页 / `{sno,sname,ssex,sage,classId,account}` →201 | account为`{existingAccountId}`或`{username,temporaryPassword}`二选一 |
 | GET/PUT/DELETE /api/admin/students/{sno} | 详情/更新非主键字段/删除→204 | ADMIN，外键冲突409；账号停用另行明确操作 |
-| GET/POST /api/admin/teachers | 分页 / `{tname,tdept,account}` →201 | 同学生账号契约 |
+| GET/POST /api/admin/teachers | 分页 / `{tname,departmentId,account}` →201 | 同学生账号契约 |
 | GET/PUT/DELETE /api/admin/teachers/{teacherId} | 详情/资料更新/删除 | ADMIN，分配关系存在时删除409 |
-| GET/POST /api/admin/classes | 分页 / `{className,enrollmentYear}` | ADMIN |
-| GET/PUT/DELETE /api/admin/classes/{classId} | 详情/更新/删除 | ADMIN，关联学生/教师时删除409 |
-| GET/POST /api/admin/courses | 分页 / `{cno,cname,cpno?,ccredit}` | ADMIN，防环锁 |
-| GET/PUT/DELETE /api/admin/courses/{cno} | 详情/更新/删除 | ADMIN，主键不可改；关联选课/先修409 |
-| PUT /api/admin/teachers/{teacherId}/classes | `{classIds:[...]}`完整替换，去重并限制100 | ADMIN，教师/班级存在，同事务审计 |
-| GET/POST /api/admin/enrollments | 分页 / `{sno,cno}`→201 | ADMIN；重复409 |
-| PATCH /api/admin/enrollments/{sno}/{cno} | `{grade:number\|null,expectedGrade:number\|null}` | ADMIN；条件更新，旧值不匹配409，避免静默覆盖 |
-| DELETE /api/admin/enrollments/{sno}/{cno} | 删除选课及成绩→204 | ADMIN，二次确认，完整审计 |
+| GET/POST /api/admin/classes | 分页 / `{className,enrollmentYear,departmentId}` | ADMIN |
+| GET/PUT/DELETE /api/admin/classes/{classId} | 详情/更新/删除 | ADMIN，关联学生时删除409 |
+| GET/POST /api/admin/courses | 分页 / `{cno,cname,cpno?,ccredit,departmentIds}` | ADMIN，防环锁 |
+| GET/PUT/DELETE /api/admin/courses/{cno} | 详情/更新/删除 | ADMIN，关联先修、授课、选课或申请时拒绝删除 |
+| GET/POST /api/admin/departments | 学院分页 / {name} | ADMIN；GET/PUT/DELETE /api/admin/departments/{id} 提供详情、改名和删除，无引用时允许删除 |
+| GET/PUT /api/admin/enrollment-window/{termId} | `{opensAt,closesAt}` UTC，均为 null 表示立即关闭。读取另含 `open,scheduled` | ADMIN |
+| GET /api/admin/enrollment-requests | 申请分页，按 `status` 筛选 | ADMIN，全局 |
+| PATCH /api/admin/enrollment-requests/{id} | `{status:"APPROVED"或"REJECTED"}` | ADMIN，申请待审核 |
+| GET /api/admin/enrollments | 全部正式选课分页 | ADMIN |
+| PATCH /api/admin/enrollments/{sno}/{offeringId} | `{grade:number\|null,expectedGrade:number\|null}` | ADMIN；条件更新，旧值不匹配409，避免静默覆盖 |
+| DELETE /api/admin/enrollments/{sno}/{offeringId} | 删除选课及成绩→204 | ADMIN，二次确认，完整审计 |
 | GET/POST /api/admin/accounts | 分页 / `{username,temporaryPassword,roles}` | ADMIN；学生/教师角色须走档案创建或随后绑定事务 |
 | PUT /api/admin/accounts/{accountId}/roles | `{roles:[...]}`完整替换 | ADMIN，绑定一致，保护最后管理者，版本递增 |
 | PUT /api/admin/accounts/{accountId}/profile | `{kind:'STUDENT'\|'TEACHER'\|'NONE',profileId?,replacementAccountId?}` | ADMIN；锚锁后原/新账号按ID锁；NONE解绑已有档案时必传替代空闲账号，不允许留孤立档案 |
@@ -62,24 +62,42 @@ OUC 教务管理系统是数据库系统课程的非官方合成数据演示项�
 | POST /api/admin/accounts/{accountId}/reset-password | `{temporaryPassword}`→204 | ADMIN，隐藏输入，强制改密、撤会话，不返回密码 |
 | GET /api/admin/audit-logs | 分页，操作/时间/结果过滤 | ADMIN；无改删接口 |
 | GET /api/teacher/me | `{teacherId,tname,tdept}` | 当前TEACHER，本人绑定 |
-| GET /api/teacher/classes | 班级分页 | 本人 teacher_class |
-| GET /api/teacher/classes/{classId}/students | 最小学生资料分页 | 先验证该班分配，否则403 |
-| GET /api/teacher/classes/{classId}/students/{sno}/courses | 本班该学生课程成绩分页 | 班级和学生同时匹配 |
+| GET /api/teacher/courses | 授课课程分页，含已选学生和待处理申请计数 | 本人授课课程 |
+| GET /api/teacher/courses/{offeringId}/enrollment-requests | 该课程申请分页 | 验证授课关系 |
+| GET /api/teacher/courses/{offeringId}/enrollments | 该课程正式选课和成绩分页 | 验证授课关系 |
+| PATCH /api/teacher/enrollment-requests/{id} | 同意或拒绝申请 | 验证申请所属课程的授课关系 |
+| PATCH /api/teacher/courses/{offeringId}/enrollments/{sno} | `{grade,expectedGrade}` | 验证授课关系并比对原成绩 |
 | GET /api/student/me | `{sno,sname,ssex,sage,sdept}` | 当前STUDENT，服务端账号推导 |
 | GET /api/student/me/class | 班名、入学年 | 本人所属班 |
-| GET /api/student/me/class/teachers | 教师姓名、院系分页 | 不返回账号ID、其他班关系 |
-| GET /api/student/me/courses | 课程、学分、先修、成绩分页 | 只查询本人SC |
+| GET /api/student/me/courses | 课程、学分、先修、成绩分页 | 只查询本人正式选课，可传 termId |
+| GET /api/student/enrollment-window/{termId} | 当前选课时段及开放状态 | 当前 STUDENT |
+| GET /api/student/course-catalog | 必传 termId；教学班分页，含时段、地点、所属学院、先修课和本人申请资格 | 当前 STUDENT |
+| GET/POST /api/student/enrollment-requests | 本人申请分页／`{offeringId}` 提交后返回 201 | 提交须开放，学生身份由会话推导 |
 
-HTTP：200读取/更新、201创建且给Location、204无正文；400参数/状态错误；401无有效认证；403当前角色/范围/MFA/CSRF不满足；404有权范围中资源不存在；409重复/引用/循环/并发冲突；429限流带Retry-After；500通用内部错误。错误码至少 VALIDATION_FAILED、AUTH_REQUIRED、ACCESS_DENIED、CSRF_INVALID、MFA_REQUIRED、PROFILE_CONFLICT、RESOURCE_REFERENCED、PREREQUISITE_CYCLE、STALE_VALUE、RATE_LIMITED。列出名称不等于已实现。
+| PATCH /api/student/enrollment-requests/{id}/withdraw | 本人待审申请转为 WITHDRAWN | 学生且本人 |
+| GET /api/student/me/grade-summary | 可传 termId，返回 weightedAverage、gradedCredits、gradedCourses、classRank、classParticipants | 仅本人统计 |
+| GET /api/campus/terms | 学期分页 | 三种已登录角色 |
+| POST /api/admin/terms；PUT /api/admin/terms/{id} | {name,startsOn,endsOn}，日期 yyyy-MM-dd | ADMIN；日期不能重叠 |
+| GET/POST /api/admin/offerings；GET/PUT/DELETE /api/admin/offerings/{id} | 可按 termId 或 teacherId 查；写入 {termId,cno,section,teacherIds,slots}，slot 包含 weekday、startMinute、endMinute、location | ADMIN |
+| GET /api/teacher/courses/{offeringId} | 教学班、学期及上课时段 | 本人授课 |
+| GET/POST /api/campus/profile-requests | 本人申请分页 / {name,sex?,age?,hometown?,honors?,photoAction,photo?}，photo 为 Base64 编码的 JPEG 或 PNG | 教师或学生写本人，读取管理员可全局 |
+| GET /api/campus/profile-photo | 已审核照片，JPEG，no-store | 学生或教师本人 |
+| GET /api/admin/profile-requests；PATCH /api/admin/profile-requests/{id} | 全局分页；{status,note?} 审核 | ADMIN，待审才能处理 |
+| GET /api/admin/profile-requests/{id}/photo | 待审原料的 JPEG 副本 | ADMIN，处理后不可读取 |
+| GET /api/campus/notices；GET /api/campus/notices/{id} | 通告列表按 category 筛选；详情 | 已登录角色，隐藏通告仅管理者 |
+| GET/POST /api/admin/notices；PUT /api/admin/notices/{id} | {category,title,body,visible} | ADMIN |
+| GET /api/campus/award-rounds；POST /api/admin/award-rounds；PUT /api/admin/award-rounds/{id} | {termId,category,title,description,opensAt,closesAt,closed} | 项目可查询，仅 ADMIN 写入 |
+| GET/POST /api/student/award-applications | 本人申请分页；{roundId,statement} | 当前学生，窗口开放，奖助学金校验已批准档案 |
+| GET /api/admin/award-applications；PATCH /api/admin/award-applications/{id} | 全局分页；{status,note?} 审核 | ADMIN |
+
+HTTP 状态为 200 读取或更新、201 创建、204 无正文、400 参数错误、401 无有效认证、403 角色或授权范围不符、404 记录缺失、409 业务冲突、429 限流、503 数据库暂不可用。新增 409 包含 ENROLLMENT_CLOSED、PREREQUISITE_REQUIRED、ALREADY_ENROLLED、REQUEST_PENDING、REQUEST_DECIDED。申请列表的 `status` 接受 PENDING、APPROVED、REJECTED、WITHDRAWN。管理者选课详情路径为 `GET /api/admin/enrollments/{sno}/{offeringId}`。
 
 ## 技术组织与目录
 
-现有前端目录保留为 `ouc-academic-system/`。后续业务前端拟约12–18个主要文件：main/App、api、auth、Layout、LoginPage、AccountPage、AdminPage、TeacherPage、StudentPage、少量通用 Table/Form/Dialog。AdminPage 用领域配置和必要子组件分区，超过500行或职责混杂才拆；不把所有页面塞进它。若未来改名 frontend/，必须单独记录并验证 imports、脚本与 README。
+前端保留 `ouc-academic-system/`，入口 `App.tsx` 负责会话和导航，`AuthScreens.tsx` 负责登录与改密，`AdminPage.tsx` / `AdminForms.tsx` 负责管理表格和表单，`RolePages.tsx` 负责教师和学生入口，`EnrollmentPages.tsx` 负责选课及录分。API 在 `api.ts` 集中处理 Cookie、CSRF 与错误。角色页面按需加载，请求离开页面时取消。
 
-后端现为 `pom.xml`、Maven Wrapper、`src/main/resources/db/migration`、`src/test/java/.../DatabaseMigrationTest.java`。生产代码下一阶段再建立 Application、SecurityConfig、Auth/Admin/Teacher/StudentController、GlobalExceptionHandler、Auth/Admin/Teacher/Student/Permission/TotpService、Account/AcademicRepository、ApiDtos、必要限流过滤器/引导命令，总计约20–25个业务文件；DTO按领域record组织，不机械每表三层。
+后端从 `Application.java` 启动，认证、当前角色及独立审计由 Spring Security、AuthService 与事务服务承担。所有数据库访问通过 JdbcTemplate。核心 SQL 查询的范围、搜索及排序映射在 AcademicData，业务写入在 AdminRecords 和 EnrollmentWorkflow。Flyway 按序迁移 V1–V6。
 
-React实际应用规则见 [VISUAL_DESIGN.md](VISUAL_DESIGN.md)：认证 Context+内存，API集中封装credentials和CSRF，领域页面按需lazy；组件内独立请求并行但等待身份授权后才查业务，不为并行越过权限依赖。取消过期请求、清空角色缓存，StrictMode下正确cleanup；不为简单派生值useEffect/memo，不为一期引入全局库或套用Next服务端规则。
+## 验收
 
-## 下一阶段验收门槛
-
-阶段2先实现并测试认证状态机、管理员引导、防重放、会话版本、CSRF/CORS和各角色拒绝测试，再进入业务API。阶段3把本轮锁协议迁入Service，并用HTTP集成测试证明并发与事务安全；SQL测试不替代API授权测试。阶段4实现中文页面；阶段5使用两项UI测试技能保存真实业务截图。完整验收覆盖AGENTS第14节；本轮结果单独见PHASE1_REVIEW，禁止把设计预览截图用作登录或CRUD完成证据。
+阶段 0/1 报告记录旧版本的迁移和设计预览。运行命令、业务测试范围与遗留项目见 [实现与验收报告](IMPLEMENTATION_REVIEW.md)。

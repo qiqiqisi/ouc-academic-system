@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "browser": "145.0.7632.6",
+  "count": 15,
+  "checks": [
+    "CORS allowlist, anonymous read, missing CSRF and incorrect password",
+    "Browser administrator sign in, initial password change, QR setup and invalid MFA rejection",
+    "Subsequent administrator MFA, code replay and last-administrator protection",
+    "Browser class creation and database-backed course prerequisites",
+    "Browser student and account creation, plus rollback on invalid class",
+    "Academy subset enforced, admin assigns teaching courses and cannot bypass requests",
+    "Timed window opens and closes on the server; missing and pending prerequisites block requests",
+    "Course scope blocks foreign reads, reviews and grades; both reviewers can approve after closing",
+    "Approval rechecks prerequisite, rejection leaves no formal selection, and later requests keep history",
+    "Teacher records, clears and updates grade; stale updates and invalid scores are rejected",
+    "Student has access only to own requests and results, including on mobile",
+    "Multi-role elevation revokes prior session, requires MFA and enforces active role after switch",
+    "Account profile transfer preserves grade, password reset, delete guard, sort whitelist and failure audit",
+    "Browser pagination, sorting, search, edit, Escape, restored focus and confirmed deletion",
+    "Disabled account, five-failure account lock and administrator reset"
+  ]
+}

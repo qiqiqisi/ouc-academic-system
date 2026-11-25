@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "browser": "145.0.7632.6",
+  "count": 15,
+  "checks": [
+    "CORS allowlist, anonymous read, missing CSRF and incorrect password",
+    "Browser administrator sign in, initial password change, QR setup and invalid MFA rejection",
+    "Subsequent administrator MFA, code replay and last-administrator protection",
+    "Browser department creation, class assignment and restricted department deletion",
+    "Browser student creation derives department from class, and failed binding rolls back account",
+    "Browser opens term section from teacher page; teacher and room collisions rejected; touching intervals allowed",
+    "Selection period, prerequisite, pending conflict, scoped withdrawal and release",
+    "Teacher approves and rejects in browser; section scope, rollback and post-close review verified",
+    "Grade input, zero and NULL semantics, private class rank and ties, desktop and mobile calendars",
+    "Photo upload, profile review and privacy; scholarship requires approved optional fields",
+    "Timed awards, applicant isolation and outcome, plus published versus hidden notices",
+    "Multi-role elevation revokes prior session, requires MFA and enforces active role after switch",
+    "Account profile transfer preserves grade, password reset, delete guard, sort whitelist and failure audit",
+    "Browser pagination, sorting, search, edit, Escape, restored focus and confirmed deletion",
+    "Disabled account, five-failure account lock and administrator reset"
+  ]
+}

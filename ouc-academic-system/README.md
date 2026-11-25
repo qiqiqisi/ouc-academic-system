@@ -1,21 +1,12 @@
-# React + TypeScript + Vite + shadcn/ui
+# OUC 教务管理系统前端
 
-This is a template for a new Vite project with React, TypeScript, and shadcn/ui.
+从仓库根目录运行 `scripts/run-local.ps1`，启动数据库、后端和本工作台。首次初始化及完整步骤见 [项目 README](../README.md)。
 
-## Adding components
+后端已启动时，可在本目录单独运行：
 
-To add components to your app, run the following command:
-
-```bash
-npx shadcn@latest add button
+```powershell
+npm.cmd ci
+npm.cmd run dev -- --host localhost
 ```
 
-This will place the ui components in the `src/components` directory.
-
-## Using components
-
-To use the components in your app, import them as follows:
-
-```tsx
-import { Button } from "@/components/ui/button"
-```
+开发服务默认将 `/api` 代理到 `127.0.0.1:8080`。静态检查使用 `npm.cmd run build` 与 `npm.cmd run lint`。

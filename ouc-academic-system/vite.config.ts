@@ -6,6 +6,13 @@ import { defineConfig } from "vite"
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  server: {
+    host: "localhost",
+    strictPort: true,
+    proxy: {
+      "/api": process.env.OUC_LOCAL_API_TARGET || "http://127.0.0.1:8080",
+    },
+  },
   resolve: {
     alias: {
       "@": resolve(import.meta.dirname, "./src"),

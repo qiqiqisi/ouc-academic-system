@@ -1,13 +1,28 @@
 erDiagram
+    department ||--o{ academic_class : contains
+    department ||--o{ teacher : employs
+    department ||--o{ course_department : owns
+    course ||--o{ course_department : listed_under
     academic_class ||--o{ student : contains
-    teacher ||--o{ teacher_class : assigned
-    academic_class ||--o{ teacher_class : managed_by
-    student ||--o{ sc : enrolls
-    course ||--o{ sc : selected
+    academic_term ||--o{ course_offering : opens
+    course ||--o{ course_offering : offered_as
     course o|--o{ course : prerequisite
+    course_offering ||--o{ teaching_slot : meets
+    course_offering ||--o{ offering_teacher : assigned
+    teacher ||--o{ offering_teacher : teaches
+    course_offering ||--o{ section_enrollment : enrolls
+    student ||--o{ section_enrollment : studies
+    course_offering ||--o{ section_request : requested
+    student ||--o{ section_request : submits
+    academic_term ||--o{ award_round : schedules
+    award_round ||--o{ award_application : receives
+    student ||--o{ award_application : applies
+    sys_account ||--o{ profile_request : submits
+    student o|--o{ profile_request : student_subject
+    teacher o|--o{ profile_request : teacher_subject
     sys_account ||--o| student : binds_exclusively
     sys_account ||--o| teacher : binds_exclusively
-    sys_account ||--o{ sys_account_role : owns
+    sys_account ||--o{ sys_account_role : holds
     sys_role ||--o{ sys_account_role : grants
     sys_account o|--o{ sys_audit_log : acts
     sys_account {
@@ -37,38 +52,35 @@ erDiagram
         BIGINT class_id PK "required"
         VARCHAR class_name UK "required"
         SMALLINT enrollment_year UK "required"
+        BIGINT department_id FK,UK "required"
     }
     student {
         BIGINT sno PK "required"
         VARCHAR sname  "required"
         TINYINT ssex  "required"
         TINYINT sage  "required"
-        VARCHAR sdept  "required"
         BIGINT class_id FK "required"
         BIGINT account_id FK,UK "required"
         VARCHAR profile_kind FK "required"
+        VARCHAR hometown  "nullable"
+        VARCHAR honors  "nullable"
+        MEDIUMBLOB photo  "nullable"
     }
     teacher {
         BIGINT teacher_id PK "required"
         VARCHAR tname  "required"
-        VARCHAR tdept  "required"
         BIGINT account_id FK,UK "required"
         VARCHAR profile_kind FK "required"
+        BIGINT department_id FK "required"
+        VARCHAR hometown  "nullable"
+        VARCHAR honors  "nullable"
+        MEDIUMBLOB photo  "nullable"
     }
     course {
         BIGINT cno PK "required"
         VARCHAR cname  "required"
         BIGINT cpno FK "nullable"
         DECIMAL ccredit  "required"
-    }
-    sc {
-        BIGINT sno PK,FK "required"
-        BIGINT cno PK,FK "required"
-        DECIMAL grade  "nullable"
-    }
-    teacher_class {
-        BIGINT teacher_id PK,FK "required"
-        BIGINT class_id PK,FK "required"
     }
     sys_account_role {
         BIGINT account_id PK,FK "required"
@@ -84,4 +96,104 @@ erDiagram
         JSON detail_json  "nullable"
         VARCHAR client_ip  "nullable"
         DATETIME created_at  "required"
+    }
+    department {
+        BIGINT department_id PK "required"
+        VARCHAR name UK "required"
+    }
+    academic_term {
+        BIGINT term_id PK "required"
+        VARCHAR name UK "required"
+        DATE starts_on  "nullable"
+        DATE ends_on  "nullable"
+        BOOLEAN archived  "required"
+        DATETIME opens_at  "nullable"
+        DATETIME closes_at  "nullable"
+    }
+    course_offering {
+        BIGINT offering_id PK "required"
+        BIGINT term_id FK,UK "required"
+        BIGINT cno FK,UK "required"
+        VARCHAR section UK "required"
+        DECIMAL credits  "required"
+    }
+    offering_teacher {
+        BIGINT offering_id PK,FK "required"
+        BIGINT teacher_id PK,FK "required"
+    }
+    teaching_slot {
+        BIGINT offering_id PK,FK "required"
+        TINYINT weekday PK "required"
+        SMALLINT start_minute PK "required"
+        SMALLINT end_minute  "required"
+        VARCHAR location  "required"
+    }
+    section_enrollment {
+        BIGINT sno PK,FK "required"
+        BIGINT offering_id PK,FK "required"
+        DECIMAL grade  "nullable"
+    }
+    section_request {
+        BIGINT request_id PK "required"
+        BIGINT sno FK,UK "required"
+        BIGINT offering_id FK,UK "required"
+        VARCHAR status  "required"
+        DATETIME requested_at  "required"
+        DATETIME decided_at  "nullable"
+        TINYINT pending_slot UK "required"
+    }
+    profile_request {
+        BIGINT request_id PK "required"
+        BIGINT account_id FK,UK "required"
+        BIGINT sno FK "nullable"
+        BIGINT teacher_id FK "nullable"
+        VARCHAR previous_name  "required"
+        VARCHAR proposed_name  "required"
+        TINYINT previous_sex  "nullable"
+        TINYINT previous_age  "nullable"
+        TINYINT proposed_sex  "nullable"
+        TINYINT proposed_age  "nullable"
+        VARCHAR hometown  "nullable"
+        VARCHAR honors  "nullable"
+        VARCHAR photo_action  "required"
+        MEDIUMBLOB photo  "nullable"
+        VARCHAR status  "required"
+        VARCHAR review_note  "nullable"
+        DATETIME submitted_at  "required"
+        DATETIME reviewed_at  "nullable"
+        TINYINT pending_slot UK "required"
+    }
+    campus_notice {
+        BIGINT notice_id PK "required"
+        VARCHAR category  "required"
+        VARCHAR title  "required"
+        VARCHAR body  "required"
+        DATETIME published_at  "required"
+        BOOLEAN visible  "required"
+    }
+    award_round {
+        BIGINT round_id PK "required"
+        BIGINT term_id FK,UK "required"
+        VARCHAR category  "required"
+        VARCHAR title UK "required"
+        VARCHAR description  "required"
+        DATETIME opens_at  "required"
+        DATETIME closes_at  "required"
+        BOOLEAN closed  "required"
+    }
+    award_application {
+        BIGINT application_id PK "required"
+        BIGINT round_id FK,UK "required"
+        BIGINT sno FK,UK "required"
+        VARCHAR hometown_snapshot  "nullable"
+        VARCHAR honors_snapshot  "nullable"
+        VARCHAR statement  "required"
+        VARCHAR status  "required"
+        VARCHAR review_note  "nullable"
+        DATETIME submitted_at  "required"
+        DATETIME reviewed_at  "nullable"
+    }
+    course_department {
+        BIGINT cno PK,FK "required"
+        BIGINT department_id PK,FK "required"
     }

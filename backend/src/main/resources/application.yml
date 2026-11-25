@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: ouc-academic-system
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/${DB_NAME:ouc_academic}?sslMode=REQUIRED&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${DB_USERNAME:ouc_app}
+    password: ${DB_PASSWORD:}
+  jackson:
+    time-zone: UTC
+    deserialization:
+      use-big-decimal-for-floats: true
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: 30m
+      tracking-modes: cookie
+      cookie:
+        name: OUC_SESSION
+        http-only: true
+        path: /
+        same-site: lax
+        secure: ${COOKIE_SECURE:false}
+  tomcat:
+    max-swallow-size: 64KB
+app:
+  frontend-origin: ${FRONTEND_ORIGIN:http://localhost:5173}
+  encryption-key: ${APP_ENCRYPTION_KEY:}

@@ -4,7 +4,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
 root = Path(__file__).resolve().parents[1]
-out = root / 'docs' / 'screenshots' / 'phase1'
+out = root / '.local' / 'design-preview'
+out.mkdir(parents=True, exist_ok=True)
 out.mkdir(parents=True, exist_ok=True)
 checks = []
 with sync_playwright() as p:

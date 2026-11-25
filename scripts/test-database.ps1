@@ -37,7 +37,7 @@ try {
             $env:FLYWAY_URL=$env:TEST_DB_URL
             $env:FLYWAY_USERNAME=$env:TEST_DB_USERNAME
             $env:FLYWAY_PASSWORD=$rootSecret
-            & .\mvnw.cmd --batch-mode --no-transfer-progress flyway:info flyway:validate flyway:migrate
+            & .\mvnw.cmd --batch-mode --no-transfer-progress flyway:migrate flyway:info flyway:validate flyway:migrate
             $testExit=$LASTEXITCODE
         }
     } finally { Pop-Location }

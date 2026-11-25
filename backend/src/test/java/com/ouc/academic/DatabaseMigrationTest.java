@@ -38,8 +38,30 @@ class DatabaseMigrationTest {
         try(var c=open(); var r=c.createStatement().executeQuery("SELECT VERSION()")) {
             assertTrue(r.next()); assertEquals("9.1.0",r.getString(1));
         }
-        flyway=Flyway.configure().dataSource(url,user,password).cleanDisabled(true).load();
-        assertEquals(2,flyway.migrate().migrationsExecuted);
+        var original = Flyway.configure().dataSource(url,user,password).cleanDisabled(true).target("2").load();
+        assertEquals(2,original.migrate().migrationsExecuted);
+        try (var c = open()) {
+            fixture(c);
+            sql(c,"UPDATE sc SET grade=82.5");
+        }
+        flyway=Flyway.configure().dataSource(url,user,password).cleanDisabled(true).target("3").load();
+        assertEquals(1,flyway.migrate().migrationsExecuted);
+        try (var c = open()) {
+            assertEquals(1,number(c,"SELECT COUNT(*) FROM sc WHERE grade=82.5"));
+            assertEquals(2,number(c,"SELECT COUNT(*) FROM teacher_class"));
+            assertEquals(0,number(c,"SELECT COUNT(*) FROM teacher_course"));
+            assertEquals(0,number(c,"SELECT COUNT(*) FROM enrollment_request"));
+            assertEquals(1,number(c,"SELECT COUNT(*) FROM enrollment_window WHERE opens_at IS NULL AND closes_at IS NULL"));
+            sql(c,"DELETE FROM sc");
+            sql(c,"DELETE FROM teacher_class");
+            sql(c,"DELETE FROM sys_account_role");
+            sql(c,"DELETE FROM student");
+            sql(c,"DELETE FROM teacher");
+            sql(c,"DELETE FROM academic_class");
+            sql(c,"UPDATE course SET cpno=NULL WHERE cpno IS NOT NULL");
+            sql(c,"DELETE FROM course");
+            sql(c,"DELETE FROM sys_account");
+        }
         flyway.validate();
         assertEquals(0,flyway.migrate().migrationsExecuted);
     }
@@ -49,8 +71,12 @@ class DatabaseMigrationTest {
         sql(c,"INSERT INTO academic_class VALUES (1,'虚构班级甲',2026),(2,'虚构班级乙',2026)");
         sql(c,"INSERT INTO student(sno,sname,ssex,sage,sdept,class_id,account_id) VALUES (100000001,'虚构学生甲',0,20,'演示院系',1,1),(100000002,'虚构学生乙',1,21,'演示院系',2,4)");
         sql(c,"INSERT INTO teacher(teacher_id,tname,tdept,account_id) VALUES (1,'虚构教师甲','演示院系',2),(2,'虚构教师乙','演示院系',5)");
-        sql(c,"INSERT INTO teacher_class VALUES (1,1),(2,2)");
         sql(c,"INSERT INTO course VALUES (200000001,'演示课程甲',NULL,3.0),(200000002,'演示课程乙',200000001,2.0)");
+        if (number(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='teacher_course'") == 1) {
+            sql(c,"INSERT INTO teacher_course VALUES (1,200000001),(2,200000002)");
+        } else {
+            sql(c,"INSERT INTO teacher_class VALUES (1,1),(2,2)");
+        }
         sql(c,"INSERT INTO sc VALUES (100000001,200000001,NULL)");
         sql(c,"INSERT INTO sys_account_role SELECT 3,role_id FROM sys_role WHERE role_code='ADMIN'");
     }
@@ -61,11 +87,12 @@ class DatabaseMigrationTest {
     }
     @TestFactory Stream<DynamicTest> constraints() {
         var cases=new ArrayList<Case>();
-        cases.add(new Case("ten business tables plus Flyway history",c->assertEquals(11,number(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))));
+        cases.add(new Case("twelve business tables plus historical teacher classes and Flyway",
+                c->assertEquals(14,number(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()"))));
         cases.add(new Case("three fixed initialized roles",c->assertEquals(3,number(c,"SELECT COUNT(*) FROM sys_role WHERE role_code IN ('ADMIN','TEACHER','STUDENT')"))));
         cases.add(new Case("all tables InnoDB",c->assertEquals(0,number(c,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND engine<>'InnoDB'"))));
         cases.add(new Case("all CHECK constraints enforced",c->assertEquals(0,number(c,"SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_schema=DATABASE() AND constraint_type='CHECK' AND enforced<>'YES'"))));
-        cases.add(new Case("required secondary indexes",c->assertEquals(8,number(c,"SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND index_name IN ('ix_student_class','ix_student_dept','ix_sc_course','ix_teacher_class_class','ix_account_role_role','ix_audit_created','ix_audit_actor','ix_course_prerequisite')"))));
+        cases.add(new Case("required secondary indexes",c->assertEquals(9,number(c,"SELECT COUNT(DISTINCT index_name) FROM information_schema.statistics WHERE table_schema=DATABASE() AND index_name IN ('ix_student_class','ix_student_dept','ix_sc_course','ix_teacher_course_course','ix_enrollment_request_course','ix_account_role_role','ix_audit_created','ix_audit_actor','ix_course_prerequisite')"))));
         cases.add(new Case("only audit SET NULL; no cascading FKs",c->{
             assertEquals(0,number(c,"SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE() AND (delete_rule='CASCADE' OR update_rule<>'RESTRICT')"));
             assertEquals(1,number(c,"SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema=DATABASE() AND delete_rule='SET NULL'"));
@@ -85,9 +112,28 @@ class DatabaseMigrationTest {
         cases.add(rejects("student missing class",1452,"UPDATE student SET class_id=999 WHERE sno=100000001"));
         cases.add(rejects("student missing account",1452,"UPDATE student SET account_id=999 WHERE sno=100000001"));
         cases.add(rejects("teacher missing account",1452,"UPDATE teacher SET account_id=999 WHERE teacher_id=1"));
-        cases.add(rejects("teacher class missing teacher",1452,"INSERT INTO teacher_class VALUES (999,1)"));
-        cases.add(rejects("teacher class missing class",1452,"INSERT INTO teacher_class VALUES (1,999)"));
-        cases.add(rejects("teacher class duplicate composite PK",1062,"INSERT INTO teacher_class VALUES (1,1)"));
+        cases.add(rejects("teaching missing teacher",1452,"INSERT INTO teacher_course VALUES (999,200000001)"));
+        cases.add(rejects("teaching missing course",1452,"INSERT INTO teacher_course VALUES (1,999999999)"));
+        cases.add(rejects("teaching duplicate composite PK",1062,"INSERT INTO teacher_course VALUES (1,200000001)"));
+        cases.add(rejects("window singleton",3819,"INSERT INTO enrollment_window(window_id) VALUES (2)"));
+        cases.add(rejects("window requires both bounds",3819,"UPDATE enrollment_window SET opens_at=UTC_TIMESTAMP()"));
+        cases.add(rejects("window end must be after start",3819,"UPDATE enrollment_window SET opens_at=UTC_TIMESTAMP(),closes_at=UTC_TIMESTAMP()"));
+        cases.add(rejects("request missing student",1452,"INSERT INTO enrollment_request(sno,cno) VALUES (999999999,200000002)"));
+        cases.add(rejects("request missing course",1452,"INSERT INTO enrollment_request(sno,cno) VALUES (100000001,999999999)"));
+        cases.add(rejects("request decision requires time",3819,"INSERT INTO enrollment_request(sno,cno,status) VALUES (100000001,200000002,'APPROVED')"));
+        cases.add(rejects("request status enforced",3819,"INSERT INTO enrollment_request(sno,cno,status) VALUES (100000001,200000002,'OTHER')"));
+        cases.add(new Case("one pending request; rejected history retained on retry",c->{
+            var insert = "INSERT INTO enrollment_request(sno,cno) VALUES (100000001,200000002)";
+            sql(c,insert);
+            assertEquals(1062,assertThrows(SQLException.class,()->sql(c,insert)).getErrorCode());
+            sql(c,"UPDATE enrollment_request SET status='REJECTED',decided_at=UTC_TIMESTAMP()");
+            sql(c,insert);
+            assertEquals(2,number(c,"SELECT COUNT(*) FROM enrollment_request WHERE sno=100000001 AND cno=200000002"));
+        }));
+        cases.add(new Case("archive imposes no current class or course authorization",c->{
+            sql(c,"INSERT INTO teacher_class VALUES (1,99)");
+            assertEquals(1,number(c,"SELECT COUNT(*) FROM teacher_course WHERE teacher_id=1"));
+        }));
         cases.add(rejects("course missing prerequisite",1452,"UPDATE course SET cpno=999999999 WHERE cno=200000002"));
         cases.add(rejects("course self prerequisite",3819,"UPDATE course SET cpno=cno WHERE cno=200000002"));
         cases.add(rejects("grade below zero",3819,"UPDATE sc SET grade=-0.01"));
@@ -134,7 +180,7 @@ class DatabaseMigrationTest {
         cases.add(new Case("rollback account role profile and audit",c->{var s=c.setSavepoint();account(c,98,"STUDENT");sql(c,"INSERT INTO sys_account_role SELECT 98,role_id FROM sys_role WHERE role_code='STUDENT'");sql(c,"INSERT INTO sys_audit_log(actor_account_id,action,outcome) VALUES (98,'TEST','SUCCESS')");assertThrows(SQLException.class,()->sql(c,"INSERT INTO student(sno,sname,ssex,sage,sdept,class_id,account_id) VALUES (100000098,'虚构回滚',0,20,'演示院系',999,98)"));c.rollback(s);assertEquals(0,number(c,"SELECT COUNT(*) FROM sys_account WHERE account_id=98"));assertEquals(0,number(c,"SELECT COUNT(*) FROM sys_account_role WHERE account_id=98"));assertEquals(0,number(c,"SELECT COUNT(*) FROM sys_audit_log WHERE actor_account_id=98"));}));
         cases.add(new Case("multi role account without dual profiles",c->{sql(c,"INSERT INTO sys_account_role SELECT 1,role_id FROM sys_role WHERE role_code IN ('ADMIN','STUDENT')");assertEquals(2,number(c,"SELECT COUNT(*) FROM sys_account_role WHERE account_id=1"));}));
         cases.add(new Case("student SQL derives self from account",c->assertEquals(1,number(c,"SELECT COUNT(*) FROM student WHERE account_id=?",1))));
-        cases.add(new Case("teacher SQL includes assignment scope",c->{String q="SELECT COUNT(*) FROM student s JOIN teacher_class tc ON tc.class_id=s.class_id JOIN teacher t ON t.teacher_id=tc.teacher_id WHERE t.account_id=? AND s.sno=?"; assertEquals(1,number(c,q,2,100000001)); assertEquals(0,number(c,q,2,100000002));}));
+        cases.add(new Case("teacher SQL includes course scope",c->{String q="SELECT COUNT(*) FROM sc JOIN teacher_course tc USING(cno) JOIN teacher t USING(teacher_id) WHERE t.account_id=? AND sc.cno=?"; assertEquals(1,number(c,q,2,200000001)); assertEquals(0,number(c,q,5,200000001));}));
         cases.add(new Case("bound injection value does not broaden query",c->assertEquals(0,number(c,"SELECT COUNT(*) FROM sys_account WHERE username=?","' OR '1'='1"))));
         cases.add(new Case("TOTP step consumed only once",c->{sql(c,"UPDATE sys_account SET totp_enabled=1,totp_secret_encrypted=?,totp_last_used_step=100 WHERE account_id=3",new byte[29]);try(var p=c.prepareStatement("UPDATE sys_account SET totp_last_used_step=101 WHERE account_id=3 AND totp_last_used_step<101")){assertEquals(1,p.executeUpdate());assertEquals(0,p.executeUpdate());}}));
         cases.add(rejects("class duplicate PK",1062,"INSERT INTO academic_class VALUES (1,'不同班名',2026)"));
@@ -205,9 +251,21 @@ class DatabaseMigrationTest {
         }
         assertEquals(2,passwords.size());
         String provisionedUrl=url.replaceFirst("/ouc_verify_[0-9_]+\\?","/ouc_academic?");
-        var migration=Flyway.configure().dataSource(provisionedUrl,"ouc_migrator",passwords.get("ouc_migrator")).cleanDisabled(true).load();
-        assertEquals(2,migration.migrate().migrationsExecuted);migration.validate();
+        var builder=Flyway.configure().dataSource(provisionedUrl,"ouc_migrator",passwords.get("ouc_migrator")).cleanDisabled(true);
+        assertEquals(3,builder.target("3").load().migrate().migrationsExecuted);
+        try (var historical=DriverManager.getConnection(provisionedUrl,user,password)) {
+            fixture(historical);
+            sql(historical,"UPDATE student SET class_id=1,sdept='生物学院' WHERE sno=100000002");
+            sql(historical,"UPDATE sc SET grade=82.5");
+            sql(historical,"INSERT INTO enrollment_request(sno,cno) VALUES (100000001,200000002)");
+        }
+        var migration=builder.target("latest").load();
+        assertEquals(3,migration.migrate().migrationsExecuted);
+        migration.validate();
+        assertEquals(0,migration.migrate().migrationsExecuted);
         try(var c=open();var statement=c.createStatement()) {
+            statement.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ouc_academic.teacher_class TO 'ouc_app'@'localhost'");
+            statement.execute("GRANT SELECT, INSERT, UPDATE, DELETE ON ouc_academic.sc TO 'ouc_app'@'localhost'");
             for(String command:Files.readString(Path.of("../database/runtime-grants.sql")).replaceAll("(?m)--.*$","").split(";")) {
                 if(!command.isBlank())statement.execute(command);
             }
@@ -215,12 +273,37 @@ class DatabaseMigrationTest {
         try(var c=DriverManager.getConnection(provisionedUrl,"ouc_app",passwords.get("ouc_app"))) {
             c.setAutoCommit(false);
             try {
-                fixture(c);
                 assertTrue(number(c,"SELECT role_id FROM sys_role WHERE role_code='ADMIN' FOR UPDATE")>0);
+                assertEquals(1,number(c,"SELECT COUNT(*) FROM academic_term WHERE archived=1 AND starts_on IS NULL AND opens_at IS NULL"));
+                assertEquals(1,number(c,"SELECT COUNT(*) FROM section_enrollment WHERE grade=82.5"));
+                assertEquals(2,number(c,"SELECT COUNT(*) FROM offering_teacher"));
+                assertEquals(2,number(c,"SELECT COUNT(*) FROM course_department"));
+                assertEquals(1062,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO course_department SELECT cno,department_id FROM course_department LIMIT 1")).getErrorCode());
+                assertEquals(1,number(c,"SELECT COUNT(*) FROM section_request WHERE status='PENDING'"));
+                assertEquals(2,number(c,"SELECT COUNT(DISTINCT s.class_id) FROM student s"));
+                assertEquals(1,number(c,"SELECT COUNT(*) FROM student s JOIN academic_class a USING(class_id) JOIN department d USING(department_id) WHERE s.sno=100000002 AND d.name='生物学院'"));
                 sql(c,"INSERT INTO sys_audit_log(action,outcome) VALUES ('TEST','SUCCESS')");
-                for(String command:List.of("CREATE TABLE forbidden(id INT)","UPDATE sys_role SET role_name='changed'","INSERT INTO sys_role(role_code,role_name) VALUES ('OTHER','other')","UPDATE sys_audit_log SET outcome='FAILURE'","DELETE FROM sys_audit_log","DELETE FROM sys_account","SELECT * FROM flyway_schema_history")) {
+                assertEquals(1062,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO section_request(sno,offering_id) SELECT sno,offering_id FROM section_request")).getErrorCode());
+                assertEquals(3819,assertThrows(SQLException.class,()->sql(c,
+                    "UPDATE section_request SET status='WITHDRAWN'")).getErrorCode());
+                sql(c,"UPDATE section_request SET status='WITHDRAWN',decided_at=UTC_TIMESTAMP()");
+                sql(c,"INSERT INTO section_request(sno,offering_id) SELECT sno,offering_id FROM section_request");
+                assertEquals(2,number(c,"SELECT COUNT(*) FROM section_request"));
+                assertEquals(3819,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO teaching_slot SELECT offering_id,1,720,700,'合成地点' FROM course_offering LIMIT 1")).getErrorCode());
+                assertEquals(1452,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO teaching_slot VALUES (9999,1,700,720,'合成地点')")).getErrorCode());
+                assertEquals(3819,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO profile_request(account_id,previous_name,proposed_name,photo_action) VALUES (1,'甲','乙','KEEP')")).getErrorCode());
+                assertEquals(3819,assertThrows(SQLException.class,()->sql(c,
+                    "INSERT INTO award_round(term_id,category,title,description,opens_at,closes_at) SELECT term_id,'AID','演示','演示',UTC_TIMESTAMP(),UTC_TIMESTAMP() FROM academic_term LIMIT 1")).getErrorCode());
+                for(String command:List.of("CREATE TABLE forbidden(id INT)","UPDATE sys_role SET role_name='changed'","INSERT INTO sys_role(role_code,role_name) VALUES ('OTHER','other')","UPDATE sys_audit_log SET outcome='FAILURE'","DELETE FROM sys_audit_log","DELETE FROM sys_account","SELECT * FROM flyway_schema_history",
+                        "SELECT * FROM teacher_class","SELECT * FROM sc","DELETE FROM section_request","UPDATE section_request SET offering_id=99")) {
                     var e=assertThrows(SQLException.class,()->{try(var s=c.createStatement()){s.execute(command);}});
-                    assertEquals(command.startsWith("UPDATE sys_role")?1143:1142,e.getErrorCode(),command);
+                    assertEquals(command.startsWith("UPDATE sys_role") || command.startsWith("UPDATE section_request") ? 1143 : 1142,
+                            e.getErrorCode(),command);
                 }
             } finally {c.rollback();}
         }
