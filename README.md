@@ -2,6 +2,10 @@
 
 数据库系统课程背景下的**非官方教学演示项目**，不是中国海洋大学官方教务系统，不代表学校立场。教务业务、关系模式及技术栈均为项目设计决策，不能说成教师指定要求；仅使用合成数据。
 
+## 数据库课程实验报告
+
+[阅读 PDF](report/ouc-academic-system-report.pdf) · [查看 LaTeX 源码和编译方式](report/README.md)
+
 ## 在 Windows 上运行
 
 在 PowerShell 输入：
