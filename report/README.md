@@ -16,7 +16,7 @@ xelatex -interaction=nonstopmode -halt-on-error -jobname=ouc-academic-system-rep
 
 ## 截图
 
-附录收录原 `asset` 目录中 2026 年 11 月 25 日的 58 张新版截图，每张都保留原始画幅和 2549 × 1403 像素尺寸。公开版只遮住登录账号、师生标识和上传文件名。11 月 24 日的 19 张 Snipaste 截图和另外 17 张中文命名截图来自早期界面或启动过程。
+附录收录原 `asset` 目录中 2026 年 11 月 25 日的 58 张新版截图，均使用 2549 × 1403 像素的原图。11 月 24 日的 19 张 Snipaste 截图和另外 17 张中文命名截图来自早期界面或启动过程。
 
 正文里的截图编号可直接跳转到相应画面。附录编排及每张图的标题见 [screenshots.tex](screenshots.tex)。
 
